@@ -6,7 +6,7 @@ const exe = fs.readdirSync(CH).filter(d => /^chromium_headless_shell/.test(d)).m
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(GAME, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 (async () => {
-  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${srv.address().port}/`, b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }), errs = [];
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = process.env.URL_LIVE || `http://127.0.0.1:${srv.address().port}/`, b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', ...(process.env.MAP ? ['--host-resolver-rules=' + process.env.MAP] : [])] }), errs = [];
   const open = async (o) => { const p = await (await b.newContext(o)).newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400 && !/favicon/.test(r.url())) errs.push(r.status() + ' ' + r.url()); }); await p.goto(url); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400); return p; };
   const src = fs.readFileSync(path.join(__dirname, 'bot.cjs'), 'utf8').replace(/^const SIM.*$/m, '').replace(/module\.exports.*/, 'window.good = good;');
   const run = async (p, pre, maxDay) => {
