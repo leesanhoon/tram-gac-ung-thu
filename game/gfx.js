@@ -56,6 +56,19 @@
     P.spots.forEach((s, i) => { const x = X(s.x), y = Y(M.mid(P, s.x) - M.half(P, s.x)) + 14; el(g, x, y, 20, 13, S.look[i] >= 1 ? '#b9ecb0' : '#ffc861'); g.strokeStyle = '#fff3e6'; g.lineWidth = 6; g.beginPath(); g.arc(x, y, 30, -1.57, -1.57 + S.look[i] * 6.283); g.stroke(); });
     g.strokeStyle = '#2a1220'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i <= 20; i++) { const x = S.x - 1.7 + i * 0.085; g.lineTo(X(x), Y(M.mid(P, x) + (S.y - M.mid(P, S.x)) * i / 20)); } g.stroke(); g.lineCap = 'butt'; el(g, sx, Y(S.y), 15, 13, S.touch > 0 ? '#ff8d7a' : '#fff3e6');
   }
+  const wc = () => Math.max(30, Math.min(64, H / 11)); let cam = [1, 1];
+  function walk(S, dt) {
+    T += dt || 0; g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#1b0b15'; g.fillRect(0, 0, W, H); const c = wc(); cam = [S.x, S.y]; const X = x => W / 2 + (x - S.x) * c, Y = y => H / 2 + (y - S.y) * c;
+    for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { if (!S.seen[x + ',' + y]) continue; const px = X(x) - c / 2, py = Y(y) - c / 2; if (px < -c || py < -c || px > W || py > H) continue; if (S.m[y][x]) { g.fillStyle = '#7c3546'; g.fillRect(px, py, c + 1, c + 1); g.fillStyle = '#b05a62'; g.beginPath(); g.roundRect(px + 2, py + 1, c - 4, c * 0.72, c * 0.25); g.fill(); el(g, px + c * 0.32, py + c * 0.24, c * 0.13, c * 0.06, '#d98a86'); } else { g.fillStyle = (x + y) % 2 ? '#d9927c' : '#e09c85'; g.fillRect(px, py, c + 1, c + 1); if ((x * 7 + y * 13) % 5 === 0) el(g, px + c * 0.6, py + c * 0.65, c * 0.09, c * 0.05, '#c27a68'); } }
+    if (S.seen['1,1']) { g.strokeStyle = '#ffc861'; g.lineWidth = 3; g.beginPath(); g.roundRect(X(1) - c * 0.42, Y(1) - c * 0.42, c * 0.84, c * 0.84, c * 0.15); g.stroke(); }
+    const vis = o => S.seen[Math.round(o.x) + ',' + Math.round(o.y)];
+    for (const d of S.drops) if (!d.got && vis(d)) { const x = X(d.x), y = Y(d.y) + Math.sin(T * 3 + d.x) * 2, r = c * 0.2; g.fillStyle = '#bfe8ff'; g.strokeStyle = '#2a1220'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - r * 1.5); g.quadraticCurveTo(x + r * 1.5, y + r, x, y + r); g.quadraticCurveTo(x - r * 1.5, y + r, x, y - r * 1.5); g.fill(); g.stroke(); }
+    for (const n of S.notes) if (vis(n)) { const x = X(n.x), y = Y(n.y); g.globalAlpha = n.got ? 0.35 : 1; g.fillStyle = '#fff3e6'; g.strokeStyle = '#2a1220'; g.lineWidth = 2; g.fillRect(x - c * 0.2, y - c * 0.26, c * 0.4, c * 0.52); g.strokeRect(x - c * 0.2, y - c * 0.26, c * 0.4, c * 0.52); g.beginPath(); for (const k of [-0.1, 0.02, 0.14]) { g.moveTo(x - c * 0.12, y + c * k); g.lineTo(x + c * 0.12, y + c * k); } g.stroke(); if (!n.got) { g.strokeStyle = '#ffc861'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, c * (0.4 + Math.sin(T * 4) * 0.04), 0, 7); g.stroke(); } g.globalAlpha = 1; }
+    for (const w of S.winds) if (Math.hypot(w.x - S.x, w.y - S.y) < 4.6) { g.strokeStyle = '#eaf6ff'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(X(w.x), Y(w.y), c * (0.14 + i * 0.12), T * 7 + i * 2, T * 7 + i * 2 + 4); g.stroke(); } }
+    g.globalAlpha = S.safe > 0 && Math.sin(T * 25) > 0 ? 0.5 : 1; unit('gac', W / 2, H / 2 - c * 0.05, c * 0.38, T); g.globalAlpha = 1;
+    const R = c * (2.6 + S.light / 100 * 2.6), l = g.createRadialGradient(W / 2, H / 2, R * 0.35, W / 2, H / 2, R); l.addColorStop(0, 'rgba(27,11,21,0)'); l.addColorStop(1, 'rgba(27,11,21,.8)'); g.fillStyle = l; g.fillRect(0, 0, W, H);
+  }
+  const wcell = (px, py) => ({ x: Math.round((px - W / 2) / wc() + cam[0]), y: Math.round((py - H / 2) / wc() + cam[1]) });
   const cell = (px, py) => { const col = Math.floor((px - B.x) / B.c), lane = Math.floor((py - B.y) / B.c); return lane >= 0 && lane < 5 && col >= -1 && col < 9 ? { lane, col } : null; };
-  addEventListener('resize', size); size(); window.GFX = { draw, scope, scopeY: py => (py - H * 0.12) / (H * 0.72), cell, get board() { return B; } };
+  addEventListener('resize', size); size(); window.GFX = { walk, wcell, draw, scope, scopeY: py => (py - H * 0.12) / (H * 0.72), cell, get board() { return B; } };
 })();
